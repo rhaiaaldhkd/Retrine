@@ -68,8 +68,10 @@ static NSDictionary *geminiBody(NSString *system, NSString *prompt, SGLyricsRepl
                                  @"HARM_CATEGORY_SEXUALLY_EXPLICIT", @"HARM_CATEGORY_DANGEROUS_CONTENT"])
         [safety addObject:@{@"category": category, @"threshold": @"BLOCK_NONE"}];
     return @{@"systemInstruction": @{@"parts": @[@{@"text": system}]},
-             @"contents": @[@{@"parts": @[@{@"text": prompt}]}],
-             @"safetySettings": safety, @"generationConfig": geminiGenerationConfig(format)};
+         @"contents": @[@{@"role": @"user",
+                          @"parts": @[@{@"text": prompt}]}],
+         @"safetySettings": safety,
+         @"generationConfig": geminiGenerationConfig(format)};
 }
 
 static NSMutableURLRequest *geminiRequest(NSString *key, NSDictionary *body) {
