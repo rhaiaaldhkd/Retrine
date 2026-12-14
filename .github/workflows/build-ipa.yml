@@ -30,10 +30,10 @@ on:
         required: false
         type: string
       runner:
-        description: "macOS runner (both have Xcode 26.6). A build not given its runner within 30 s starts again on the other one"
+        description: "macOS runner (Apple Silicon ARM64)"
         default: macos-latest
         type: choice
-        options: [macos-latest, macos-26-intel]
+        options: [macos-latest]
       runner_hops:
         description: "Set by the runner watchdog: how many times this build has moved runner. Leave at 0"
         default: 0
@@ -63,7 +63,7 @@ jobs:
   # never built against) and macOS 14 (no Xcode 26, retired). The two take turns up to MAX_HOPS moves, then the
   # build waits where it is. 30 s: a healthy pool hands a macOS runner over in about 5 s (runs 1 to 35).
   runner-watchdog:
-    if: inputs.runner_hops < 5
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
