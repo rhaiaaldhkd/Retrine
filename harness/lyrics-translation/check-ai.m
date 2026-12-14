@@ -226,11 +226,21 @@ static void checkModelLists(void) {
     CHECK(!SGLyricsAISetModel(SGLyricsAIClaude, @"  ") && !SGLyricsAISetModel(SGLyricsAIOpenAI, @"a\tb"));
     testKeys = [NSSet setWithArray:@[@"Vitrine.Gemini", @"Vitrine.Claude"]];
     NSString *problem = nil;
+    NSURLRequest *list = nil;
     CHECK([SGGeminiAIRequest(@"system", @"prompt", &problem).URL.absoluteString isEqual:@"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent"]);
     // A typed name stays inside its path segment.
     CHECK(SGLyricsAISetModel(SGLyricsAIGemini, @"x/../y?z"));
     CHECK([SGGeminiAIRequest(@"system", @"prompt", &problem).URL.absoluteString isEqual:@"https://generativelanguage.googleapis.com/v1beta/models/x%2F..%2Fy%3Fz:generateContent"]);
-    NSURLRequest *list = SGGeminiModelsRequest(&problem);
+    [defaults setInteger:1 forKey:SGKeyGeminiAPIBackend];
+    CHECK(SGGeminiUsesVertexExpress());
+    NSURLRequest *vertexRequest = SGGeminiAIRequest(@"system", @"prompt", &problem);
+    CHECK([vertexRequest.URL.absoluteString isEqual:@"https://aiplatform.googleapis.com/v1/publishers/google/models/x%2F..%2Fy%3Fz:generateContent"]);
+    CHECK([[vertexRequest valueForHTTPHeaderField:@"x-goog-api-key"] isEqual:@"offline-test-key"]);
+    list = SGGeminiModelsRequest(&problem);
+    CHECK(!list && [problem containsString:@"manually"]);
+    [defaults removeObjectForKey:SGKeyGeminiAPIBackend];
+    CHECK(!SGGeminiUsesVertexExpress());
+    list = SGGeminiModelsRequest(&problem);
     CHECK([list.URL.absoluteString isEqual:@"https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000"] && [[list valueForHTTPHeaderField:@"x-goog-api-key"] isEqual:@"offline-test-key"]);
     list = SGClaudeModelsRequest(&problem);
     CHECK([list.URL.absoluteString isEqual:@"https://api.anthropic.com/v1/models?limit=1000"] && [[list valueForHTTPHeaderField:@"x-api-key"] isEqual:@"offline-test-key"]);

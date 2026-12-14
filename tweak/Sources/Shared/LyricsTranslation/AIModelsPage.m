@@ -261,8 +261,8 @@ static UIViewController *servicePage(SGLyricsAI service) {
     NSArray<SGModSection *> *sections = nil;
     switch (service) {
         case SGLyricsAIGemini:
-            sections = @[SGNotedSection(nil, [@[SGGeminiKeyRow(), modelRow(service)] arrayByAddingObjectsFromArray:SGGeminiTuningRows()],
-                SGL(@"settings.translation.ai.gemini.footer", @"Translations, pronunciations and notes send the song's lyrics to Google, on your own key from Google AI Studio. The key stays on this iPhone."))];
+            sections = @[SGNotedSection(nil, [@[SGGeminiBackendRow(), SGGeminiKeyRow(), modelRow(service)] arrayByAddingObjectsFromArray:SGGeminiTuningRows()],
+                SGL(@"settings.translation.ai.gemini.footer", @"Choose Gemini API (AI Studio) or Vertex AI Express mode. Vertex AI API-key support here is for Express mode; standard Vertex AI project endpoints require project, location and Google Cloud authentication. The key stays on this iPhone."))];
             break;
         case SGLyricsAIClaude:
             sections = @[SGNotedSection(nil, @[SGClaudeKeyRow(), modelRow(service)],

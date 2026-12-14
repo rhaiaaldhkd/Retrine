@@ -23,11 +23,19 @@ NSString *SGGeminiModel(void) {
 
 // The model goes into the path, so anything but unreserved ASCII is percent-encoded and a typed name
 // cannot reach another part of the address.
+BOOL SGGeminiUsesVertexExpress(void) {
+    return [NSUserDefaults.standardUserDefaults integerForKey:SGKeyGeminiAPIBackend] == 1;
+}
+
 static NSURL *geminiEndpoint(void) {
     NSCharacterSet *unreserved = [NSCharacterSet characterSetWithCharactersInString:
         @"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"];
     NSString *model = [SGGeminiModel() stringByAddingPercentEncodingWithAllowedCharacters:unreserved];
-    return model ? [NSURL URLWithString:[NSString stringWithFormat:@"https://generativelanguage.googleapis.com/v1beta/models/%@:generateContent", model]] : nil;
+    if (!model) return nil;
+    NSString *url = SGGeminiUsesVertexExpress()
+        ? [NSString stringWithFormat:@"https://aiplatform.googleapis.com/v1/publishers/google/models/%@:generateContent", model]
+        : [NSString stringWithFormat:@"https://generativelanguage.googleapis.com/v1beta/models/%@:generateContent", model];
+    return [NSURL URLWithString:url];
 }
 
 static const NSInteger kDefaultAITimeout = 120;
@@ -336,7 +344,7 @@ void SGGeminiTranslateLyrics(NSString *trackID, NSArray *lines, NSString *langua
 static void askForKey(void) {
     // Says what leaves the phone, not only where the key stays: each song translated goes to Google whole.
     SGLyricsCredentialPrompt(SGL(@"settings.translation.geminikey.alert.title", @"Gemini API key"),
-        SGL(@"settings.translation.geminikey.alert.message", @"Translate with Gemini sends the song's lyrics to Google, on your own key from Google AI Studio. The key stays on this iPhone."),
+        SGL(@"settings.translation.geminikey.alert.message", @"Translate with Gemini sends the song's lyrics to Google using the API key for the selected Gemini service. The key stays on this iPhone."),
         SGL(@"settings.translation.geminikey.placeholder", @"API key"),
         ^BOOL(NSString *text) { return [text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length > 0; }, ^(NSString *text) {
         // A key copied with the quotes around it, as from a code sample, is turned down by Google as it stands.
@@ -371,6 +379,21 @@ NSArray<SGModRow *> *SGOnDeviceTranslatorRows(void) {
     return @[onDevice, intelligence];
 }
 
+SGModRow *SGGeminiBackendRow(void) {
+    NSArray<NSString *> *names = @[SGL(@"settings.translation.gemini.backend.aistudio", @"Gemini API (AI Studio)"),
+                                   SGL(@"settings.translation.gemini.backend.vertex", @"Vertex AI (Express mode)")];
+    return SGMenuRow(SGL(@"settings.translation.gemini.backend.title", @"API service"), names, ^NSString *{
+        NSInteger backend = SGGeminiUsesVertexExpress() ? 1 : 0;
+        return names[backend];
+    }, ^(NSInteger index) {
+        if (index < 0 || index > 1) return;
+        [NSUserDefaults.standardUserDefaults setInteger:index forKey:SGKeyGeminiAPIBackend];
+        SGLyricsCredentialChanged(SGLyricsAIGemini);
+        [sg_done removeAllObjects];
+        SGLyricsTranslationServiceSettingsChanged();
+    });
+}
+
 SGModRow *SGGeminiKeyRow(void) {
     return SGStatActionRow(SGL(@"settings.translation.ai.key.title", @"API key"), nil,
                            ^NSString *{ return SGGeminiKeySet() ? SGL(@"settings.translation.geminikey.status.set", @"Set") : SGL(@"common.off", @"Off"); }, ^{ askForKey(); });
@@ -380,6 +403,10 @@ SGModRow *SGGeminiKeyRow(void) {
 static NSURLRequest *geminiModelsRequest(NSString *pageToken, NSString **problem) {
     NSString *key = storedKey();
     if (!key) { *problem = SGL(@"settings.translation.models.error.nokey", @"Save an API key first, and its models are listed here."); return nil; }
+    if (SGGeminiUsesVertexExpress()) {
+        *problem = SGL(@"settings.translation.gemini.vertex.models.manual", @"Vertex AI Express mode does not provide this app's automatic model list. Enter a supported Vertex AI model ID manually.");
+        return nil;
+    }
     NSURLComponents *components = [NSURLComponents componentsWithString:@"https://generativelanguage.googleapis.com/v1beta/models"];
     NSMutableArray<NSURLQueryItem *> *items = [NSMutableArray arrayWithObject:[NSURLQueryItem queryItemWithName:@"pageSize" value:@"1000"]];
     if (pageToken.length) [items addObject:[NSURLQueryItem queryItemWithName:@"pageToken" value:pageToken]];

@@ -37,6 +37,10 @@ void SGLyricsAlertKeyNotRemoved(void);
 // The same for a Save the Keychain refused: the old key, if any, is still the one in use. Main queue.
 void SGLyricsAlertKeyNotSaved(void);
 // Gemini-only tuning; the fork keeps each provider's transport and settings.
+#define SGKeyGeminiAPIBackend @"spotifyglass.lyrics.gemini.backend"
+// 0 = Gemini Developer API (AI Studio), 1 = Vertex AI Express mode (API-key authentication).
+BOOL SGGeminiUsesVertexExpress(void);
+SGModRow *SGGeminiBackendRow(void);
 #define SGKeyAIThinking @"spotifyglass.lyrics.gemini.thinking"
 #define SGKeyAITimeout @"spotifyglass.lyrics.ai.timeout"
 NSArray<SGModRow *> *SGGeminiTuningRows(void);

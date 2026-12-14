@@ -1,28 +1,51 @@
 /* Retrine's English, written by scripts/check-strings.py --sync from SGL(...) and SAPL(...) source calls. Historical license and Pixie lookup keys remain stable. */
 
 "bulk.all_saved" = "All songs already have a saved translation in this language.";
+
 "bulk.auth" = "The translator refused access. Check your API key or account.";
+
 "bulk.busy" = "The service is still busy. Please try again later.";
+
 "bulk.cancelled" = "Translation cancelled";
+
 "bulk.changed" = "The translator, API key or language changed. Check your settings and start again.";
+
 "bulk.complete" = "Translation complete";
+
 "bulk.confirm" = "Unique songs: %lu\nTo translate: %lu\nAlready saved: %lu (skipped)";
+
 "bulk.cost" = "API usage: Lyrics for up to %lu songs will be sent to this provider. Each song may require multiple requests, use quota and incur charges.";
+
 "bulk.empty" = "No Spotify songs were found.";
+
 "bulk.kept" = "Translations already saved are kept.";
+
 "bulk.load_error" = "Spotify could not load the complete track list. Try again.";
+
 "bulk.loading" = "Loading tracks…";
+
 "bulk.pages" = "Pages: %lu · Unique songs: %lu";
+
 "bulk.pause" = "Service busy. Retrying in %.0f seconds…";
+
 "bulk.progress" = "Translating %lu / %lu";
+
 "bulk.provider" = "%@ · %@";
+
 "bulk.quota" = "Your translation quota or credit is used up. Check your provider account.";
+
 "bulk.read_error" = "Saved translations could not be checked. Try again after unlocking your iPhone.";
+
 "bulk.setup" = "Enable or configure a translator for this language in Settings › Lyrics › Translation & AI.";
+
 "bulk.spotify" = "Spotify access is unavailable. Play a song online, then try again.";
+
 "bulk.start" = "Start Translation";
+
 "bulk.storage" = "Could not save the translation. Check free space and retry unsaved results in Saved Translations.";
+
 "bulk.summary" = "Translated: %lu · Failed: %lu\nAlready saved: %lu\nSkipped (no lyrics or no translation needed): %lu";
+
 "bulk.title" = "Translate Lyrics in Bulk";
 
 "common.add" = "Add";
@@ -72,8 +95,11 @@
 "dj.unavailable" = "Next DJ Set unavailable";
 
 "menu.album" = "Album menu";
+
 "menu.album_discover_hint" = "Open the ⋯ menu on an album to list its Spotify options here.";
+
 "menu.chapters" = "Chapters";
+
 "menu.custom" = "Custom";
 
 "menu.default" = "Default";
@@ -82,7 +108,9 @@
 "menu.dropdown.title" = "Menu";
 
 "menu.edit_hint" = "Tap to move an item from Main menu to More, then Hidden, then back. Drag to reorder or move between sections.";
+
 "menu.hidden" = "Hidden";
+
 "menu.hidden_count" = "%lu hidden";
 
 "menu.hide" = "Hide song";
@@ -102,22 +130,31 @@
 "menu.more_count" = "%lu in More";
 
 "menu.player" = "Player menu";
+
 "menu.playlist" = "Playlist menu";
+
 "menu.playlist_discover_hint" = "Open the ⋯ menu on a playlist to list its Spotify options here.";
 
 "menu.reset" = "Reset to default";
 
 "menu.section" = "Menus";
+
 "menu.sheet_hint" = "Tap to hide or restore an item. Drag to reorder. If no items remain, the original menu is shown.";
+
 "menu.song_album.keywords" = "track context menu subtitle playlist player";
 "menu.song_album.subtitle" = "Show the album name next to the artist in a song’s More menu";
 "menu.song_album.title" = "Album in song menus";
 
 "menu.spotify" = "Spotify options";
+
 "menu.spotify_discover_hint" = "Open the ⋯ menu on a song once to list individual Spotify options here.";
+
 "menu.spotify_item_fallback" = "Spotify option (%@)";
+
 "menu.spotify_other" = "Other Spotify options";
+
 "menu.track" = "Track menu";
+
 "menu.track_discover_hint" = "Open ⋯ next to a track in an album or playlist to list its options here.";
 
 "player.audio_quality.about_kbps" = "About %ld kbps";
@@ -3554,7 +3591,7 @@
 "settings.translation.ai.custom" = "your AI service";
 "settings.translation.ai.error.status" = "The AI service did not complete the request (%ld).";
 "settings.translation.ai.error.unreadable" = "The AI service's answer could not be read. Try again.";
-"settings.translation.ai.gemini.footer" = "Translations, pronunciations and notes send the song's lyrics to Google, on your own key from Google AI Studio. The key stays on this iPhone.";
+"settings.translation.ai.gemini.footer" = "Choose Gemini API (AI Studio) or Vertex AI Express mode. Vertex AI API-key support here is for Express mode; standard Vertex AI project endpoints require project, location and Google Cloud authentication. The key stays on this iPhone.";
 "settings.translation.ai.gemini.title" = "Gemini";
 "settings.translation.ai.key.title" = "API key";
 "settings.translation.ai.key_required" = "API key required";
@@ -3613,7 +3650,11 @@
 "settings.translation.error.toolong" = "The song is too long for one answer from Gemini.";
 "settings.translation.error.unreachable" = "Gemini could not be reached.";
 "settings.translation.error.unreadable" = "Gemini's answer could not be read. Try again.";
-"settings.translation.geminikey.alert.message" = "Translate with Gemini sends the song's lyrics to Google, on your own key from Google AI Studio. The key stays on this iPhone.";
+"settings.translation.gemini.backend.aistudio" = "Gemini API (AI Studio)";
+"settings.translation.gemini.backend.title" = "API service";
+"settings.translation.gemini.backend.vertex" = "Vertex AI (Express mode)";
+"settings.translation.gemini.vertex.models.manual" = "Vertex AI Express mode does not provide this app's automatic model list. Enter a supported Vertex AI model ID manually.";
+"settings.translation.geminikey.alert.message" = "Translate with Gemini sends the song's lyrics to Google using the API key for the selected Gemini service. The key stays on this iPhone.";
 "settings.translation.geminikey.alert.title" = "Gemini API key";
 "settings.translation.geminikey.placeholder" = "API key";
 "settings.translation.geminikey.status.set" = "Set";

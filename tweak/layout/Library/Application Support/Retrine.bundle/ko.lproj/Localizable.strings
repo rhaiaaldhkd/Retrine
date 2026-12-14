@@ -3424,7 +3424,7 @@
 "settings.translation.ai.custom" = "내 AI 서비스";
 "settings.translation.ai.error.status" = "AI 서비스가 요청을 마치지 못했습니다(%ld).";
 "settings.translation.ai.error.unreadable" = "AI 서비스의 응답을 읽을 수 없습니다. 다시 시도해 주세요.";
-"settings.translation.ai.gemini.footer" = "번역, 발음, 맥락 설명을 요청하면 Google AI Studio에서 발급받은 본인의 키로 곡의 가사를 Google에 보냅니다. 키는 이 iPhone에 보관됩니다.";
+"settings.translation.ai.gemini.footer" = "Gemini API(AI Studio) 또는 Vertex AI Express 모드를 선택할 수 있습니다. 여기서 Vertex AI API 키를 사용하는 기능은 Express 모드용이며, 일반 Vertex AI 프로젝트 엔드포인트는 프로젝트, 위치 및 Google Cloud 인증이 필요합니다. 키는 이 iPhone에 보관됩니다.";
 "settings.translation.ai.gemini.title" = "Gemini";
 "settings.translation.ai.key.title" = "API 키";
 "settings.translation.ai.key_required" = "API 키 필요";
@@ -3482,7 +3482,11 @@
 "settings.translation.error.toolong" = "Gemini의 1회 답변 허용 길이에 비해 노래가 너무 깁니다.";
 "settings.translation.error.unreachable" = "Gemini에 연결할 수 없습니다.";
 "settings.translation.error.unreadable" = "Gemini의 응답을 읽을 수 없습니다. 다시 시도하세요.";
-"settings.translation.geminikey.alert.message" = "Gemini 번역을 사용하면 Google AI Studio에서 발급받은 본인의 API 키를 통해 노래 가사가 Google로 전송됩니다. API 키는 이 iPhone에만 보관됩니다.";
+"settings.translation.gemini.backend.aistudio" = "Gemini API (AI Studio)";
+"settings.translation.gemini.backend.title" = "API 서비스";
+"settings.translation.gemini.backend.vertex" = "Vertex AI (Express 모드)";
+"settings.translation.gemini.vertex.models.manual" = "Vertex AI Express 모드에서는 앱의 자동 모델 목록을 제공하지 않습니다. 지원되는 Vertex AI 모델 ID를 직접 입력하세요.";
+"settings.translation.geminikey.alert.message" = "Gemini 번역을 사용하면 선택한 Gemini 서비스의 API 키를 통해 노래 가사가 Google로 전송됩니다. API 키는 이 iPhone에만 보관됩니다.";
 "settings.translation.geminikey.alert.title" = "Gemini API 키";
 "settings.translation.geminikey.placeholder" = "API 키";
 "settings.translation.geminikey.status.set" = "설정됨";

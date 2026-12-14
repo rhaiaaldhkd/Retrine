@@ -1,0 +1,282 @@
+diff --git a/harness/lyrics-translation/check-ai.m b/harness/lyrics-translation/check-ai.m
+index 1fc3568..599278c 100644
+--- a/harness/lyrics-translation/check-ai.m
++++ b/harness/lyrics-translation/check-ai.m
+@@ -226,11 +226,21 @@ static void checkModelLists(void) {
+     CHECK(!SGLyricsAISetModel(SGLyricsAIClaude, @"  ") && !SGLyricsAISetModel(SGLyricsAIOpenAI, @"a\tb"));
+     testKeys = [NSSet setWithArray:@[@"Vitrine.Gemini", @"Vitrine.Claude"]];
+     NSString *problem = nil;
++    NSURLRequest *list = nil;
+     CHECK([SGGeminiAIRequest(@"system", @"prompt", &problem).URL.absoluteString isEqual:@"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent"]);
+     // A typed name stays inside its path segment.
+     CHECK(SGLyricsAISetModel(SGLyricsAIGemini, @"x/../y?z"));
+     CHECK([SGGeminiAIRequest(@"system", @"prompt", &problem).URL.absoluteString isEqual:@"https://generativelanguage.googleapis.com/v1beta/models/x%2F..%2Fy%3Fz:generateContent"]);
+-    NSURLRequest *list = SGGeminiModelsRequest(&problem);
++    [defaults setInteger:1 forKey:SGKeyGeminiAPIBackend];
++    CHECK(SGGeminiUsesVertexExpress());
++    NSURLRequest *vertexRequest = SGGeminiAIRequest(@"system", @"prompt", &problem);
++    CHECK([vertexRequest.URL.absoluteString isEqual:@"https://aiplatform.googleapis.com/v1/publishers/google/models/x%2F..%2Fy%3Fz:generateContent"]);
++    CHECK([[vertexRequest valueForHTTPHeaderField:@"x-goog-api-key"] isEqual:@"offline-test-key"]);
++    list = SGGeminiModelsRequest(&problem);
++    CHECK(!list && [problem containsString:@"manually"]);
++    [defaults removeObjectForKey:SGKeyGeminiAPIBackend];
++    CHECK(!SGGeminiUsesVertexExpress());
++    list = SGGeminiModelsRequest(&problem);
+     CHECK([list.URL.absoluteString isEqual:@"https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000"] && [[list valueForHTTPHeaderField:@"x-goog-api-key"] isEqual:@"offline-test-key"]);
+     list = SGClaudeModelsRequest(&problem);
+     CHECK([list.URL.absoluteString isEqual:@"https://api.anthropic.com/v1/models?limit=1000"] && [[list valueForHTTPHeaderField:@"x-api-key"] isEqual:@"offline-test-key"]);
+diff --git a/tweak/Sources/Shared/LyricsTranslation/AIModelsPage.m b/tweak/Sources/Shared/LyricsTranslation/AIModelsPage.m
+index 0c2f882..0aa6137 100644
+--- a/tweak/Sources/Shared/LyricsTranslation/AIModelsPage.m
++++ b/tweak/Sources/Shared/LyricsTranslation/AIModelsPage.m
+@@ -261,8 +261,8 @@ static UIViewController *servicePage(SGLyricsAI service) {
+     NSArray<SGModSection *> *sections = nil;
+     switch (service) {
+         case SGLyricsAIGemini:
+-            sections = @[SGNotedSection(nil, [@[SGGeminiKeyRow(), modelRow(service)] arrayByAddingObjectsFromArray:SGGeminiTuningRows()],
+-                SGL(@"settings.translation.ai.gemini.footer", @"Translations, pronunciations and notes send the song's lyrics to Google, on your own key from Google AI Studio. The key stays on this iPhone."))];
++            sections = @[SGNotedSection(nil, [@[SGGeminiBackendRow(), SGGeminiKeyRow(), modelRow(service)] arrayByAddingObjectsFromArray:SGGeminiTuningRows()],
++                SGL(@"settings.translation.ai.gemini.footer", @"Choose Gemini API (AI Studio) or Vertex AI Express mode. Vertex AI API-key support here is for Express mode; standard Vertex AI project endpoints require project, location and Google Cloud authentication. The key stays on this iPhone."))];
+             break;
+         case SGLyricsAIClaude:
+             sections = @[SGNotedSection(nil, @[SGClaudeKeyRow(), modelRow(service)],
+diff --git a/tweak/Sources/Shared/LyricsTranslation/LyricsTranslation.h b/tweak/Sources/Shared/LyricsTranslation/LyricsTranslation.h
+index 26cf836..7501007 100644
+--- a/tweak/Sources/Shared/LyricsTranslation/LyricsTranslation.h
++++ b/tweak/Sources/Shared/LyricsTranslation/LyricsTranslation.h
+@@ -37,6 +37,10 @@ void SGLyricsAlertKeyNotRemoved(void);
+ // The same for a Save the Keychain refused: the old key, if any, is still the one in use. Main queue.
+ void SGLyricsAlertKeyNotSaved(void);
+ // Gemini-only tuning; the fork keeps each provider's transport and settings.
++#define SGKeyGeminiAPIBackend @"spotifyglass.lyrics.gemini.backend"
++// 0 = Gemini Developer API (AI Studio), 1 = Vertex AI Express mode (API-key authentication).
++BOOL SGGeminiUsesVertexExpress(void);
++SGModRow *SGGeminiBackendRow(void);
+ #define SGKeyAIThinking @"spotifyglass.lyrics.gemini.thinking"
+ #define SGKeyAITimeout @"spotifyglass.lyrics.ai.timeout"
+ NSArray<SGModRow *> *SGGeminiTuningRows(void);
+diff --git a/tweak/Sources/Shared/LyricsTranslation/LyricsTranslation.m b/tweak/Sources/Shared/LyricsTranslation/LyricsTranslation.m
+index 85fb14a..a1b21df 100644
+--- a/tweak/Sources/Shared/LyricsTranslation/LyricsTranslation.m
++++ b/tweak/Sources/Shared/LyricsTranslation/LyricsTranslation.m
+@@ -23,11 +23,19 @@ NSString *SGGeminiModel(void) {
+ 
+ // The model goes into the path, so anything but unreserved ASCII is percent-encoded and a typed name
+ // cannot reach another part of the address.
++BOOL SGGeminiUsesVertexExpress(void) {
++    return [NSUserDefaults.standardUserDefaults integerForKey:SGKeyGeminiAPIBackend] == 1;
++}
++
+ static NSURL *geminiEndpoint(void) {
+     NSCharacterSet *unreserved = [NSCharacterSet characterSetWithCharactersInString:
+         @"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"];
+     NSString *model = [SGGeminiModel() stringByAddingPercentEncodingWithAllowedCharacters:unreserved];
+-    return model ? [NSURL URLWithString:[NSString stringWithFormat:@"https://generativelanguage.googleapis.com/v1beta/models/%@:generateContent", model]] : nil;
++    if (!model) return nil;
++    NSString *url = SGGeminiUsesVertexExpress()
++        ? [NSString stringWithFormat:@"https://aiplatform.googleapis.com/v1/publishers/google/models/%@:generateContent", model]
++        : [NSString stringWithFormat:@"https://generativelanguage.googleapis.com/v1beta/models/%@:generateContent", model];
++    return [NSURL URLWithString:url];
+ }
+ 
+ static const NSInteger kDefaultAITimeout = 120;
+@@ -336,7 +344,7 @@ void SGGeminiTranslateLyrics(NSString *trackID, NSArray *lines, NSString *langua
+ static void askForKey(void) {
+     // Says what leaves the phone, not only where the key stays: each song translated goes to Google whole.
+     SGLyricsCredentialPrompt(SGL(@"settings.translation.geminikey.alert.title", @"Gemini API key"),
+-        SGL(@"settings.translation.geminikey.alert.message", @"Translate with Gemini sends the song's lyrics to Google, on your own key from Google AI Studio. The key stays on this iPhone."),
++        SGL(@"settings.translation.geminikey.alert.message", @"Translate with Gemini sends the song's lyrics to Google using the API key for the selected Gemini service. The key stays on this iPhone."),
+         SGL(@"settings.translation.geminikey.placeholder", @"API key"),
+         ^BOOL(NSString *text) { return [text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length > 0; }, ^(NSString *text) {
+         // A key copied with the quotes around it, as from a code sample, is turned down by Google as it stands.
+@@ -371,6 +379,21 @@ NSArray<SGModRow *> *SGOnDeviceTranslatorRows(void) {
+     return @[onDevice, intelligence];
+ }
+ 
++SGModRow *SGGeminiBackendRow(void) {
++    NSArray<NSString *> *names = @[SGL(@"settings.translation.gemini.backend.aistudio", @"Gemini API (AI Studio)"),
++                                   SGL(@"settings.translation.gemini.backend.vertex", @"Vertex AI (Express mode)")];
++    return SGMenuRow(SGL(@"settings.translation.gemini.backend.title", @"API service"), names, ^NSString *{
++        NSInteger backend = SGGeminiUsesVertexExpress() ? 1 : 0;
++        return names[backend];
++    }, ^(NSInteger index) {
++        if (index < 0 || index > 1) return;
++        [NSUserDefaults.standardUserDefaults setInteger:index forKey:SGKeyGeminiAPIBackend];
++        SGLyricsCredentialChanged(SGLyricsAIGemini);
++        [sg_done removeAllObjects];
++        SGLyricsTranslationServiceSettingsChanged();
++    });
++}
++
+ SGModRow *SGGeminiKeyRow(void) {
+     return SGStatActionRow(SGL(@"settings.translation.ai.key.title", @"API key"), nil,
+                            ^NSString *{ return SGGeminiKeySet() ? SGL(@"settings.translation.geminikey.status.set", @"Set") : SGL(@"common.off", @"Off"); }, ^{ askForKey(); });
+@@ -380,6 +403,10 @@ SGModRow *SGGeminiKeyRow(void) {
+ static NSURLRequest *geminiModelsRequest(NSString *pageToken, NSString **problem) {
+     NSString *key = storedKey();
+     if (!key) { *problem = SGL(@"settings.translation.models.error.nokey", @"Save an API key first, and its models are listed here."); return nil; }
++    if (SGGeminiUsesVertexExpress()) {
++        *problem = SGL(@"settings.translation.gemini.vertex.models.manual", @"Vertex AI Express mode does not provide this app's automatic model list. Enter a supported Vertex AI model ID manually.");
++        return nil;
++    }
+     NSURLComponents *components = [NSURLComponents componentsWithString:@"https://generativelanguage.googleapis.com/v1beta/models"];
+     NSMutableArray<NSURLQueryItem *> *items = [NSMutableArray arrayWithObject:[NSURLQueryItem queryItemWithName:@"pageSize" value:@"1000"]];
+     if (pageToken.length) [items addObject:[NSURLQueryItem queryItemWithName:@"pageToken" value:pageToken]];
+diff --git a/tweak/layout/Library/Application Support/Retrine.bundle/en.lproj/Localizable.strings b/tweak/layout/Library/Application Support/Retrine.bundle/en.lproj/Localizable.strings
+index 7a0aded..641dce9 100644
+--- a/tweak/layout/Library/Application Support/Retrine.bundle/en.lproj/Localizable.strings	
++++ b/tweak/layout/Library/Application Support/Retrine.bundle/en.lproj/Localizable.strings	
+@@ -1,28 +1,51 @@
+ /* Retrine's English, written by scripts/check-strings.py --sync from SGL(...) and SAPL(...) source calls. Historical license and Pixie lookup keys remain stable. */
+ 
+ "bulk.all_saved" = "All songs already have a saved translation in this language.";
++
+ "bulk.auth" = "The translator refused access. Check your API key or account.";
++
+ "bulk.busy" = "The service is still busy. Please try again later.";
++
+ "bulk.cancelled" = "Translation cancelled";
++
+ "bulk.changed" = "The translator, API key or language changed. Check your settings and start again.";
++
+ "bulk.complete" = "Translation complete";
++
+ "bulk.confirm" = "Unique songs: %lu\nTo translate: %lu\nAlready saved: %lu (skipped)";
++
+ "bulk.cost" = "API usage: Lyrics for up to %lu songs will be sent to this provider. Each song may require multiple requests, use quota and incur charges.";
++
+ "bulk.empty" = "No Spotify songs were found.";
++
+ "bulk.kept" = "Translations already saved are kept.";
++
+ "bulk.load_error" = "Spotify could not load the complete track list. Try again.";
++
+ "bulk.loading" = "Loading tracks…";
++
+ "bulk.pages" = "Pages: %lu · Unique songs: %lu";
++
+ "bulk.pause" = "Service busy. Retrying in %.0f seconds…";
++
+ "bulk.progress" = "Translating %lu / %lu";
++
+ "bulk.provider" = "%@ · %@";
++
+ "bulk.quota" = "Your translation quota or credit is used up. Check your provider account.";
++
+ "bulk.read_error" = "Saved translations could not be checked. Try again after unlocking your iPhone.";
++
+ "bulk.setup" = "Enable or configure a translator for this language in Settings › Lyrics › Translation & AI.";
++
+ "bulk.spotify" = "Spotify access is unavailable. Play a song online, then try again.";
++
+ "bulk.start" = "Start Translation";
++
+ "bulk.storage" = "Could not save the translation. Check free space and retry unsaved results in Saved Translations.";
++
+ "bulk.summary" = "Translated: %lu · Failed: %lu\nAlready saved: %lu\nSkipped (no lyrics or no translation needed): %lu";
++
+ "bulk.title" = "Translate Lyrics in Bulk";
+ 
+ "common.add" = "Add";
+@@ -72,8 +95,11 @@
+ "dj.unavailable" = "Next DJ Set unavailable";
+ 
+ "menu.album" = "Album menu";
++
+ "menu.album_discover_hint" = "Open the ⋯ menu on an album to list its Spotify options here.";
++
+ "menu.chapters" = "Chapters";
++
+ "menu.custom" = "Custom";
+ 
+ "menu.default" = "Default";
+@@ -82,7 +108,9 @@
+ "menu.dropdown.title" = "Menu";
+ 
+ "menu.edit_hint" = "Tap to move an item from Main menu to More, then Hidden, then back. Drag to reorder or move between sections.";
++
+ "menu.hidden" = "Hidden";
++
+ "menu.hidden_count" = "%lu hidden";
+ 
+ "menu.hide" = "Hide song";
+@@ -102,22 +130,31 @@
+ "menu.more_count" = "%lu in More";
+ 
+ "menu.player" = "Player menu";
++
+ "menu.playlist" = "Playlist menu";
++
+ "menu.playlist_discover_hint" = "Open the ⋯ menu on a playlist to list its Spotify options here.";
+ 
+ "menu.reset" = "Reset to default";
+ 
+ "menu.section" = "Menus";
++
+ "menu.sheet_hint" = "Tap to hide or restore an item. Drag to reorder. If no items remain, the original menu is shown.";
++
+ "menu.song_album.keywords" = "track context menu subtitle playlist player";
+ "menu.song_album.subtitle" = "Show the album name next to the artist in a song’s More menu";
+ "menu.song_album.title" = "Album in song menus";
+ 
+ "menu.spotify" = "Spotify options";
++
+ "menu.spotify_discover_hint" = "Open the ⋯ menu on a song once to list individual Spotify options here.";
++
+ "menu.spotify_item_fallback" = "Spotify option (%@)";
++
+ "menu.spotify_other" = "Other Spotify options";
++
+ "menu.track" = "Track menu";
++
+ "menu.track_discover_hint" = "Open ⋯ next to a track in an album or playlist to list its options here.";
+ 
+ "player.audio_quality.about_kbps" = "About %ld kbps";
+@@ -3554,7 +3591,7 @@
+ "settings.translation.ai.custom" = "your AI service";
+ "settings.translation.ai.error.status" = "The AI service did not complete the request (%ld).";
+ "settings.translation.ai.error.unreadable" = "The AI service's answer could not be read. Try again.";
+-"settings.translation.ai.gemini.footer" = "Translations, pronunciations and notes send the song's lyrics to Google, on your own key from Google AI Studio. The key stays on this iPhone.";
++"settings.translation.ai.gemini.footer" = "Choose Gemini API (AI Studio) or Vertex AI Express mode. Vertex AI API-key support here is for Express mode; standard Vertex AI project endpoints require project, location and Google Cloud authentication. The key stays on this iPhone.";
+ "settings.translation.ai.gemini.title" = "Gemini";
+ "settings.translation.ai.key.title" = "API key";
+ "settings.translation.ai.key_required" = "API key required";
+@@ -3613,7 +3650,11 @@
+ "settings.translation.error.toolong" = "The song is too long for one answer from Gemini.";
+ "settings.translation.error.unreachable" = "Gemini could not be reached.";
+ "settings.translation.error.unreadable" = "Gemini's answer could not be read. Try again.";
+-"settings.translation.geminikey.alert.message" = "Translate with Gemini sends the song's lyrics to Google, on your own key from Google AI Studio. The key stays on this iPhone.";
++"settings.translation.gemini.backend.aistudio" = "Gemini API (AI Studio)";
++"settings.translation.gemini.backend.title" = "API service";
++"settings.translation.gemini.backend.vertex" = "Vertex AI (Express mode)";
++"settings.translation.gemini.vertex.models.manual" = "Vertex AI Express mode does not provide this app's automatic model list. Enter a supported Vertex AI model ID manually.";
++"settings.translation.geminikey.alert.message" = "Translate with Gemini sends the song's lyrics to Google using the API key for the selected Gemini service. The key stays on this iPhone.";
+ "settings.translation.geminikey.alert.title" = "Gemini API key";
+ "settings.translation.geminikey.placeholder" = "API key";
+ "settings.translation.geminikey.status.set" = "Set";
+diff --git a/tweak/layout/Library/Application Support/Retrine.bundle/ko.lproj/Localizable.strings b/tweak/layout/Library/Application Support/Retrine.bundle/ko.lproj/Localizable.strings
+index 111e7bc..4c375e9 100644
+--- a/tweak/layout/Library/Application Support/Retrine.bundle/ko.lproj/Localizable.strings	
++++ b/tweak/layout/Library/Application Support/Retrine.bundle/ko.lproj/Localizable.strings	
+@@ -3424,7 +3424,7 @@
+ "settings.translation.ai.custom" = "내 AI 서비스";
+ "settings.translation.ai.error.status" = "AI 서비스가 요청을 마치지 못했습니다(%ld).";
+ "settings.translation.ai.error.unreadable" = "AI 서비스의 응답을 읽을 수 없습니다. 다시 시도해 주세요.";
+-"settings.translation.ai.gemini.footer" = "번역, 발음, 맥락 설명을 요청하면 Google AI Studio에서 발급받은 본인의 키로 곡의 가사를 Google에 보냅니다. 키는 이 iPhone에 보관됩니다.";
++"settings.translation.ai.gemini.footer" = "Gemini API(AI Studio) 또는 Vertex AI Express 모드를 선택할 수 있습니다. 여기서 Vertex AI API 키를 사용하는 기능은 Express 모드용이며, 일반 Vertex AI 프로젝트 엔드포인트는 프로젝트, 위치 및 Google Cloud 인증이 필요합니다. 키는 이 iPhone에 보관됩니다.";
+ "settings.translation.ai.gemini.title" = "Gemini";
+ "settings.translation.ai.key.title" = "API 키";
+ "settings.translation.ai.key_required" = "API 키 필요";
+@@ -3482,7 +3482,11 @@
+ "settings.translation.error.toolong" = "Gemini의 1회 답변 허용 길이에 비해 노래가 너무 깁니다.";
+ "settings.translation.error.unreachable" = "Gemini에 연결할 수 없습니다.";
+ "settings.translation.error.unreadable" = "Gemini의 응답을 읽을 수 없습니다. 다시 시도하세요.";
+-"settings.translation.geminikey.alert.message" = "Gemini 번역을 사용하면 Google AI Studio에서 발급받은 본인의 API 키를 통해 노래 가사가 Google로 전송됩니다. API 키는 이 iPhone에만 보관됩니다.";
++"settings.translation.gemini.backend.aistudio" = "Gemini API (AI Studio)";
++"settings.translation.gemini.backend.title" = "API 서비스";
++"settings.translation.gemini.backend.vertex" = "Vertex AI (Express 모드)";
++"settings.translation.gemini.vertex.models.manual" = "Vertex AI Express 모드에서는 앱의 자동 모델 목록을 제공하지 않습니다. 지원되는 Vertex AI 모델 ID를 직접 입력하세요.";
++"settings.translation.geminikey.alert.message" = "Gemini 번역을 사용하면 선택한 Gemini 서비스의 API 키를 통해 노래 가사가 Google로 전송됩니다. API 키는 이 iPhone에만 보관됩니다.";
+ "settings.translation.geminikey.alert.title" = "Gemini API 키";
+ "settings.translation.geminikey.placeholder" = "API 키";
+ "settings.translation.geminikey.status.set" = "설정됨";
